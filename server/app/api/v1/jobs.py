@@ -198,8 +198,8 @@ async def cancel_job(
 ) -> Job:
     from app.services.job_runner import cancel_job_task
 
-    cancel_job_task(str(job_id))
     job = await _load_job(db, user, job_id)
+    cancel_job_task(str(job_id))
     if job.status in TERMINAL:
         raise http_error(status.HTTP_409_CONFLICT, "Job already finished", "already_finished")
     job.status = "cancelled"
@@ -218,7 +218,16 @@ async def regenerate_job(
     db: Annotated[AsyncSession, Depends(get_db)],
     body: RegenerRequest | None = None,
 ) -> Job:
+    from app.services.job_runner import is_job_running
+
     job = await _load_job(db, user, job_id)
+    if is_job_running(str(job_id)):
+        # A second run on the same job would race the first one on the same row.
+        raise http_error(
+            status.HTTP_409_CONFLICT,
+            "This session is still being processed; cancel it or wait for it to finish",
+            "job_running",
+        )
     transcript = (
         await db.execute(select(Transcript).where(Transcript.job_id == job_id))
     ).scalar_one_or_none()
@@ -322,8 +331,8 @@ async def delete_job(
     from app.models.job import AgentOutput, Transcript
     from app.services.job_runner import cancel_job_task
 
-    cancel_job_task(str(job_id))
     job = await _load_job(db, user, job_id)
+    cancel_job_task(str(job_id))
     await db.execute(delete(ContentPiece).where(ContentPiece.job_id == job_id))
     await db.execute(delete(Transcript).where(Transcript.job_id == job_id))
     await db.execute(delete(AgentOutput).where(AgentOutput.job_id == job_id))

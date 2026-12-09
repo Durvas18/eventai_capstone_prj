@@ -216,6 +216,11 @@ export function JobDetailPage() {
           </button>
         </div>
       </div>
+      {regenMutation.isError && (
+        <p role="alert" className="mt-8 text-right text-xs text-danger">
+          ⚠️ {(regenMutation.error as Error).message}
+        </p>
+      )}
 
       {/* Pipeline progress */}
       <div className="mb-34">
