@@ -569,7 +569,6 @@ async def approve(issue: AutoFixIssue, approver: str) -> AutoFixIssue:
         f"Fix: {report.get('fix')}" if report.get("fix") else None,
         f"Error: {issue.error_type}: {issue.message[:300]}",
         f"Proposed by the EventAI repair agent, reviewed and approved in the admin console (risk: {issue.risk}).",
-        "Co-Authored-By: Claude <noreply@anthropic.com>",
     ]))
     await _git("add", "-A", cwd=path)
     code, out = await _git("commit", "-m", f"fix(autofix): {title}", "-m", body, cwd=path)
@@ -583,7 +582,7 @@ async def approve(issue: AutoFixIssue, approver: str) -> AutoFixIssue:
     if gh_cmd():
         code, out = await _run(
             [gh_cmd(), "pr", "create", "--draft", "--base", issue.base_branch, "--head", issue.branch,
-             "--title", f"fix(autofix): {title}", "--body", body + "\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"],
+             "--title", f"fix(autofix): {title}", "--body", body],
             path, 120,
         )
         urls = re.findall(r"https://github\.com/\S+/pull/\d+", out)
