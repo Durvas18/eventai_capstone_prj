@@ -47,11 +47,20 @@ ACTIVE_JOB_TASKS: dict[str, asyncio.Task] = {}
 CANCELLED_JOB_IDS: set[str] = set()
 
 
+def is_job_running(job_id: str) -> bool:
+    """True while an in-process pipeline run for this job is active."""
+    task = ACTIVE_JOB_TASKS.get(str(job_id))
+    return task is not None and not task.done()
+
+
 def cancel_job_task(job_id: str) -> None:
+    """Stop the in-process run of a job. Callers must check access to the job first."""
     job_str = str(job_id)
-    CANCELLED_JOB_IDS.add(job_str)
     task = ACTIVE_JOB_TASKS.get(job_str)
     if task and not task.done():
+        # Flag only a run that exists: a flag left behind with no run to clear it
+        # would make the job's next run exit at once.
+        CANCELLED_JOB_IDS.add(job_str)
         task.cancel()
 
 
@@ -482,8 +491,10 @@ async def process_job(job_id: str, reuse_transcript: bool = False) -> None:
         return
     finally:
         await db.close()
-        ACTIVE_JOB_TASKS.pop(job_str, None)
-        CANCELLED_JOB_IDS.discard(job_str)
+        # Clear the record only if it is still this run's, never a later run's.
+        if ACTIVE_JOB_TASKS.get(job_str) is current_task:
+            ACTIVE_JOB_TASKS.pop(job_str, None)
+            CANCELLED_JOB_IDS.discard(job_str)
 
 
 async def purge_expired_media() -> int:
